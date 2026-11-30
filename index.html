@@ -388,6 +388,19 @@ h2 { margin: 0; font-family: var(--display); font-weight: 800; font-stretch: var
 /* a paper whose reel has a preview wears that reel's first frame as a thumbnail (set from the frame's poster in script) */
 .f-paper.has-thumb { background: linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0) 58%), var(--th) center 33% / cover no-repeat, var(--paper); color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8); }
 .f-paper.p1 { transform: rotate(-2.5deg); }
+
+/* folder papers come alive: they float gently, the thumbnail drifts like a slow camera pan,
+   and every few seconds one paper flips over to show another reel from that folder */
+.f-paper { translate: 0 0; }
+.cabinet.alive .f-paper { animation: paperfloat 4.6s ease-in-out infinite; }
+.cabinet.alive .f-paper.p2 { animation-duration: 5.4s; animation-delay: -1.7s; }
+.cabinet.alive .folder:nth-child(2) .f-paper { animation-delay: -0.9s; }
+.cabinet.alive .folder:nth-child(3) .f-paper { animation-delay: -2.2s; }
+.cabinet.alive .folder:nth-child(4) .f-paper { animation-delay: -3.1s; }
+@keyframes paperfloat { 50% { translate: 0 -4px; } }
+.cabinet.alive .f-paper.has-thumb { animation-name: paperfloat, thumbpan; animation-duration: 4.6s, 9s; animation-timing-function: ease-in-out, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+@keyframes thumbpan { from { background-position: 0 0, 30% 20%; } to { background-position: 0 0, 70% 48%; } }
+html.no-motion .cabinet.alive .f-paper { animation: none; }
 .f-front {
   position: absolute; left: 0; right: 0; top: 38%; bottom: 0; z-index: 3;
   display: flex; flex-direction: column; justify-content: flex-end; gap: 0.3rem;
@@ -1854,6 +1867,41 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
     if (!('IntersectionObserver' in window) || reduce) { big.classList.add('in'); return; }
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { big.classList.toggle('in', e.isIntersecting); }); }, { threshold: 0.6 });
     io.observe(big);
+  })();
+
+  /* folder papers: keep cycling through each folder's reels while the folders are on screen */
+  (function () {
+    var cab = document.querySelector('.cabinet');
+    if (!cab || reduce) return;
+    cab.classList.add('alive');
+    var folders = Array.prototype.slice.call(cab.querySelectorAll('.folder')).map(function (fo) {
+      var dr = document.getElementById(fo.getAttribute('aria-controls'));
+      var pool = dr ? Array.prototype.slice.call(dr.querySelectorAll('.frame')).map(function (f) {
+        var t = f.querySelector('.f-title'), v = f.querySelector('video');
+        return { name: t ? t.textContent.trim() : '', poster: v && v.getAttribute('poster') };
+      }).filter(function (r) { return r.name && r.poster; }) : [];
+      return { el: fo, pool: pool, papers: Array.prototype.slice.call(fo.querySelectorAll('.f-paper')), turn: 0 };
+    }).filter(function (f) { return f.pool.length > 2; });
+    var seen = true;
+    if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; }).observe(cab);
+    function swap(f) {
+      var pa = f.papers[f.turn % f.papers.length]; f.turn++;
+      if (!pa) return;
+      var showing = f.papers.map(function (p) { return p.textContent; });
+      var options = f.pool.filter(function (r) { return showing.indexOf(r.name) < 0; });
+      if (!options.length) return;
+      var r = options[Math.floor(Math.random() * options.length)];
+      var change = function () { pa.textContent = r.name; pa.style.setProperty('--th', 'url("' + r.poster + '")'); };
+      if (pa.animate) {
+        var a = pa.animate([{ scale: '1 1', filter: 'brightness(1)' }, { scale: '0.02 1', filter: 'brightness(1.6)' }], { duration: 260, easing: 'ease-in' });
+        a.onfinish = function () { change(); pa.animate([{ scale: '0.02 1', filter: 'brightness(1.6)' }, { scale: '1 1', filter: 'brightness(1)' }], { duration: 320, easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.3)' }); };
+      } else change();
+    }
+    var i = 0;
+    setInterval(function () {
+      if (!seen || document.hidden || !folders.length) return;
+      swap(folders[i % folders.length]); i++;
+    }, 1800);
   })();
 
   /* folders */
