@@ -934,7 +934,7 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
           <div class="hero-copy" id="hero-copy">
             <h1>Sidharth</h1>
             <p class="sub">Video editor + DOP</p>
-            <p class="pill mono"><i></i>Available for freelance work</p>
+            <p class="pill mono"><i></i>Available</p>
             <p class="lede">I shoot, cut and grade short-form video for brands, campaigns and colleges. Over 100 reels edited for Instagram, YouTube and Meta, from the first frame to the final export.</p>
             <div class="cta">
               <a class="btn solid" href="mailto:editsofsid@gmail.com?subject=Project%20enquiry%20from%20sidh.site">Let's work together</a>
@@ -1433,14 +1433,43 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
   function fqFirst(v) { if (v._fq) return; var i = fq.indexOf(v); if (i >= 0) fq.splice(i, 1); fqGo(v); }
 
   /* video previews play only while they are on screen (and never when reduced motion is on) */
+  /* starting a preview: phones may refuse play() (Low Power Mode, in-app browsers, a cold connection).
+     A refused or stalled clip is retried when its data arrives, after short delays, and on the first tap or scroll. */
+  var wanted = [];
+  function kick(v) {
+    if (reduce) return;
+    v._want = true; if (wanted.indexOf(v) < 0) wanted.push(v);
+    var pr; try { pr = v.play(); } catch (e) {}
+    if (pr && pr.catch) pr.catch(function () {});
+    if (!v._kickWired) {
+      v._kickWired = true;
+      ['loadeddata', 'canplay'].forEach(function (ev) { v.addEventListener(ev, function () { if (v._want && v.paused) { var p2 = v.play(); if (p2 && p2.catch) p2.catch(function () {}); } }); });
+      v.addEventListener('playing', function () { v._tries = 0; });
+    }
+    clearTimeout(v._kt);
+    v._kt = setTimeout(function retry() {
+      if (!v._want || !v.paused) return;
+      v._tries = (v._tries || 0) + 1;
+      /* a clip still empty after a while is reloaded once, which unsticks a request the phone dropped */
+      if (v.readyState < 2 && v._tries === 2) { try { v.load(); } catch (e) {} }
+      var p3 = v.play(); if (p3 && p3.catch) p3.catch(function () {});
+      if (v._tries < 5) v._kt = setTimeout(retry, 1200 * v._tries);
+    }, 1500);
+  }
+  function unkick(v) { v._want = false; clearTimeout(v._kt); v.pause(); }
+  function kickAll() { wanted.forEach(function (v) { if (v._want && v.paused) { var p = v.play(); if (p && p.catch) p.catch(function () {}); } }); }
+  ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, kickAll, { passive: true }); });
+  window.addEventListener('scroll', function () { clearTimeout(kickAll.t); kickAll.t = setTimeout(kickAll, 150); }, { passive: true });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(kickAll, 300); });
+  window.addEventListener('pageshow', function () { setTimeout(kickAll, 300); });
+
   var vio = 'IntersectionObserver' in window ? new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
       var v = e.target;
       if (e.isIntersecting && !reduce) {
         fqFirst(v);
-        var pr = v.play();
-        if (pr && pr.catch) pr.catch(function () {});
-      } else v.pause();
+        kick(v);
+      } else unkick(v);
     });
   }, { threshold: 0.35 }) : null;
   function watchVid(v) {
@@ -1557,8 +1586,7 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
     card.classList.add('has-vid');
     fqFirst(v);
     if (!reduce && deckInView()) {
-      var pr = v.play();
-      if (pr && pr.catch) pr.catch(function () {});
+      kick(v);
       if (!v.paused && v.readyState > 2) card.classList.add('is-playing');
     }
   }
