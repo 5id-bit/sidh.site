@@ -260,20 +260,13 @@ h1 {
   text-transform: uppercase;
 }
 @media (min-width: 960px) { h1 { font-size: clamp(5.2rem, 10.8vw, 9.1rem); } }
-/* hero text column behaves like an editing timeline: a red playhead with a timecode follows the pointer,
-   and the letters of the name rise under it like audio levels, tinting toward the accent colour */
+/* hero name: Bricolage is a variable font, so each letter's weight moves on its own. Under the pointer the
+   letters stay heavy and the rest thin out, like a focus pull racking across the name. */
 .hero-copy { position: relative; }
-@media (hover: hover) { h1 { white-space: nowrap; } .hero-copy:hover .pill { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-mograph) 18%, transparent); } }
-@media all {
-  h1 { white-space: nowrap; }
-  .playhead.flip span { left: auto; right: 10px; }
-  h1 .ch { display: inline-block; transform-origin: 50% 100%; transform: scaleY(var(--sy, 1)); color: color-mix(in srgb, var(--c-ads) calc(var(--k, 0) * 100%), var(--fg)); transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.35), color 0.4s; will-change: transform; }
-  .hero-copy.lit h1 .ch { transition-duration: 0.1s; }
-  .playhead { position: absolute; top: -0.9rem; bottom: -0.6rem; left: 0; width: 2px; background: var(--rec); transform: translateX(var(--px, 0px)); opacity: 0; transition: opacity 0.25s; pointer-events: none; z-index: 3; }
-  .playhead::before { content: ""; position: absolute; left: -6px; top: -2px; border: 7px solid transparent; border-top-color: var(--rec); }
-  .playhead span { position: absolute; left: 10px; top: -4px; padding: 0.2rem 0.4rem; background: var(--rec); color: #fff; font: 500 0.62rem/1 var(--mono); letter-spacing: 0.08em; white-space: nowrap; border-radius: 2px; }
-  .hero-copy.lit .playhead { opacity: 1; }
-}
+@media (hover: hover) { .hero-copy:hover .pill { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-mograph) 18%, transparent); } }
+h1 { white-space: nowrap; }
+h1 .ch { display: inline-block; font-weight: var(--fw, 800); color: color-mix(in srgb, var(--c-ads) calc(var(--k, 0) * 100%), var(--fg)); transition: font-weight 0.45s cubic-bezier(0.2, 0.8, 0.2, 1), color 0.4s; }
+.hero-copy.lit h1 .ch { transition-duration: 0.18s, 0.3s; }
 .sub { margin: 0.7rem 0 0; font-family: var(--display); font-weight: 200; font-stretch: 100%; font-size: clamp(1.8rem, 5vw, 3rem); line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; }
 .pill { display: inline-flex; align-items: center; gap: 0.65rem; margin: 1.6rem 0 0.9rem; padding: 0.5rem 1rem 0.5rem 0.8rem; border: 1px solid color-mix(in srgb, var(--c-mograph) 65%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--c-mograph) 14%, var(--surface)); }
 .pill i { position: relative; width: 9px; height: 9px; border-radius: 50%; background: var(--c-mograph); }
@@ -771,8 +764,6 @@ html.no-motion { scroll-behavior: auto; }
   .tl-strip { height: 24px; }
   .tl-track { animation-duration: 20s; }
   .tl-track b { width: calc(var(--w) * 0.6); }
-  .playhead { top: -0.5rem; bottom: -0.3rem; }
-  .playhead span { font-size: 0.56rem; top: -6px; }
 
   /* every tappable thing at least ~44px tall */
   .btn { min-height: 2.75rem; }
@@ -1725,44 +1716,37 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
     io.observe(wrap);
   })();
 
-  /* hero name: a timeline playhead follows the pointer and the letters rise under it like audio levels */
+  /* hero name: a focus pull across the letters. Weight follows the pointer on desktop; on phones a wave
+     sweeps across once on arrival and again on every tap of the name */
   (function () {
     var col = document.getElementById('hero-copy'), h1 = col && col.querySelector('h1');
     if (!h1 || reduce) return;
     var txt = h1.textContent; h1.setAttribute('aria-label', txt); h1.textContent = '';
     Array.prototype.forEach.call(txt, function (ch) { var sp = document.createElement('span'); sp.className = 'ch'; sp.setAttribute('aria-hidden', 'true'); sp.textContent = ch; h1.appendChild(sp); });
-    var canHover = window.matchMedia('(hover: hover)').matches;
-    var ph = document.createElement('div'); ph.className = 'playhead'; ph.setAttribute('aria-hidden', 'true');
-    var lab = document.createElement('span'); lab.textContent = '00:00:00:00'; ph.appendChild(lab); col.appendChild(ph);
     var chs = Array.prototype.slice.call(h1.querySelectorAll('.ch'));
-    function z(n) { return (n < 10 ? '0' : '') + n; }
-    function scrub(cx) {
-      var r = col.getBoundingClientRect(), x = Math.max(0, Math.min(r.width, cx - r.left));
-      col.classList.add('lit'); ph.style.setProperty('--px', x.toFixed(1) + 'px'); ph.classList.toggle('flip', x > r.width * 0.62);
-      var f = Math.round(x / r.width * 240); lab.textContent = '00:00:' + z(Math.floor(f / 24)) + ':' + z(f % 24);
+    function focusAt(cx, R) {
       chs.forEach(function (c) {
-        var b = c.getBoundingClientRect(), d = Math.abs(cx - (b.left + b.width / 2)), k = Math.max(0, 1 - d / (canHover ? 230 : 110));
-        k = k * k; c.style.setProperty('--sy', (1 + k * 0.3).toFixed(3)); c.style.setProperty('--k', k.toFixed(3));
+        var b = c.getBoundingClientRect(), d = Math.abs(cx - (b.left + b.width / 2)), k = Math.max(0, 1 - d / R);
+        k = k * k * (3 - 2 * k);
+        c.style.setProperty('--fw', Math.round(260 + 540 * k)); c.style.setProperty('--k', (k * 0.85).toFixed(3));
       });
     }
-    function rest() { col.classList.remove('lit'); chs.forEach(function (c) { c.style.setProperty('--sy', '1'); c.style.setProperty('--k', '0'); }); }
-    if (canHover) {
-      col.addEventListener('pointermove', function (e) { scrub(e.clientX); });
-      col.addEventListener('pointerleave', rest);
+    function rest() { col.classList.remove('lit'); chs.forEach(function (c) { c.style.setProperty('--fw', '800'); c.style.setProperty('--k', '0'); }); }
+    if (window.matchMedia('(hover: hover)').matches) {
+      h1.addEventListener('pointermove', function (e) { col.classList.add('lit'); focusAt(e.clientX, 170); });
+      h1.addEventListener('pointerleave', rest);
     } else {
-      /* phones have no hover: the playhead sweeps across the name by itself once on arrival, and again on a tap */
       var busy = false;
       var sweep = function () {
-        if (busy) return; busy = true;
-        ph.style.bottom = 'auto'; ph.style.height = (h1.offsetHeight + 14) + 'px';
-        var hr = h1.getBoundingClientRect(), t0 = performance.now(), dur = 1700;
+        if (busy) return; busy = true; col.classList.add('lit');
+        var hr = h1.getBoundingClientRect(), t0 = performance.now(), dur = 1500;
         (function fr(now) {
-          var p = Math.min(1, (now - t0) / dur), e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-          scrub(hr.left + hr.width * e);
-          if (p < 1) requestAnimationFrame(fr); else setTimeout(function () { rest(); busy = false; }, 250);
+          var p = Math.min(1, (now - t0) / dur);
+          focusAt(hr.left - 60 + (hr.width + 120) * p, 90);
+          if (p < 1) requestAnimationFrame(fr); else setTimeout(function () { rest(); busy = false; }, 120);
         })(t0);
       };
-      setTimeout(sweep, 900);
+      setTimeout(sweep, 1000);
       h1.addEventListener('click', sweep);
     }
   })();
