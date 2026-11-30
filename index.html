@@ -1659,18 +1659,20 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
   });
   /* folder clips sit closed at first: once the page and the deck's clips have loaded, buffer them too,
      so they start the moment a folder opens */
-  /* folder papers: each shows the first frame of the reel it names */
+  /* folder papers: on every visit each folder shows two different reels, picked at random from the ones with previews */
   Array.prototype.slice.call(document.querySelectorAll('.folder')).forEach(function (fo) {
     var dr = document.getElementById(fo.getAttribute('aria-controls'));
     if (!dr) return;
-    var fr = Array.prototype.slice.call(dr.querySelectorAll('.frame'));
-    Array.prototype.slice.call(fo.querySelectorAll('.f-paper')).forEach(function (pa) {
-      var name = pa.textContent.trim();
-      var m = fr.filter(function (f) { var t = f.querySelector('.f-title'); return t && t.textContent.trim() === name; })[0];
-      var v = m && m.querySelector('video');
-      var poster = v && v.getAttribute('poster');
-      if (!poster) return;
-      pa.style.setProperty('--th', 'url("' + poster + '")');
+    var pool = Array.prototype.slice.call(dr.querySelectorAll('.frame')).map(function (f) {
+      var t = f.querySelector('.f-title'), v = f.querySelector('video');
+      return { name: t ? t.textContent.trim() : '', poster: v && v.getAttribute('poster') };
+    }).filter(function (r) { return r.name && r.poster; });
+    for (var i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
+    Array.prototype.slice.call(fo.querySelectorAll('.f-paper')).forEach(function (pa, k) {
+      var r = pool[k % Math.max(pool.length, 1)];
+      if (!r) return;
+      pa.textContent = r.name;
+      pa.style.setProperty('--th', 'url("' + r.poster + '")');
       pa.classList.add('has-thumb');
     });
   });
