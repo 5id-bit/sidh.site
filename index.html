@@ -885,6 +885,46 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
   .exp > li:hover::after { left: calc(-1.9rem - 8px); width: calc(1.9rem + 8px); }
 }
 
+
+/* footer timeline: selected work on an edit sequence that scrolls by itself */
+.ftl-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding-block: 1.1rem 0.9rem; color: var(--muted); }
+.ftl-head b { color: var(--fg); font-weight: 500; }
+.ftl-tc { color: var(--playhead); font-variant-numeric: tabular-nums; }
+.ftl { position: relative; background: var(--surface); border-block: 1px solid var(--line); }
+.ftl-rows { display: grid; grid-template-columns: 46px minmax(0, 1fr); }
+.ftl-heads, .ftl-clip { display: grid; grid-template-rows: 22px 118px 44px; }
+.ftl-heads { border-right: 1px solid var(--line); background: var(--surface-2); }
+.ftl-heads span { display: grid; place-items: center; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); border-bottom: 1px solid var(--line); }
+.ftl-heads span:last-child { border-bottom: 0; }
+.ftl-sc { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; cursor: grab; overscroll-behavior-x: contain; }
+.ftl-sc::-webkit-scrollbar { display: none; }
+.ftl-sc.dragging { cursor: grabbing; }
+.ftl-sc.dragging a { pointer-events: none; }
+.ftl-reel, .ftl-grp { display: flex; width: max-content; }
+.ftl-grp { flex: none; }
+.ftl-clip { flex: none; text-decoration: none; color: inherit; }
+.ftl-ruler { position: relative; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 0.6rem; color: var(--muted); background:
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 1px, transparent 1px 40px) left bottom / 100% 9px no-repeat,
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 30%, transparent) 0 1px, transparent 1px 8px) left bottom / 100% 4px no-repeat; }
+.ftl-ruler i { position: absolute; top: 2px; font-style: normal; transform: translateX(3px); font-variant-numeric: tabular-nums; }
+.ftl-vid { position: relative; margin: 6px 2px 6px 0; border-radius: 6px; overflow: hidden; background-color: var(--surface-2); background-repeat: repeat-x; background-size: auto 100%; border: 1px solid color-mix(in srgb, var(--fc) 70%, transparent); filter: saturate(0.55) brightness(0.72); transition: filter 0.3s, border-color 0.3s; }
+.ftl-vid::before { content: ""; position: absolute; inset: 0 0 auto; height: 20px; background: var(--fc); }
+.ftl-vid b { position: absolute; left: 7px; top: 2px; right: 7px; font-family: var(--body); font-weight: 600; font-size: 0.74rem; color: var(--bg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ftl-vid em { position: absolute; left: 7px; bottom: 5px; font-style: normal; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; background: rgba(8, 10, 12, 0.72); color: #f3efe6; padding: 2px 6px; border-radius: 4px; opacity: 0; transform: translateY(4px); transition: opacity 0.25s, transform 0.25s; }
+.ftl-aud { margin: 0 2px 6px 0; border-radius: 5px; overflow: hidden; background: color-mix(in srgb, var(--fc) 16%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--fc) 35%, transparent); color: var(--fc); }
+.ftl-aud canvas { display: block; width: 100%; height: 100%; }
+.ftl-clip.live .ftl-vid, .ftl-clip:hover .ftl-vid, .ftl-clip:focus-visible .ftl-vid { filter: none; border-color: var(--fc); }
+.ftl-clip.live .ftl-vid em, .ftl-clip:hover .ftl-vid em, .ftl-clip:focus-visible .ftl-vid em { opacity: 1; transform: none; }
+.ftl-ph { position: absolute; top: 0; bottom: 0; left: calc(46px + 28%); width: 0; pointer-events: none; z-index: 2; }
+.ftl-ph::before { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--playhead); box-shadow: 0 0 12px color-mix(in srgb, var(--playhead) 60%, transparent); }
+.ftl-ph::after { content: ""; position: absolute; top: 0; left: -7px; width: 14px; height: 16px; background: var(--playhead); clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+footer.has-ftl { border-top: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .ftl-rows { grid-template-columns: 34px minmax(0, 1fr); }
+  .ftl-heads, .ftl-clip { grid-template-rows: 20px 92px 36px; }
+  .ftl-ph { left: calc(34px + 30%); }
+}
+html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
 </style>
 <script>
 /* new colours on every refresh: half the time a random hue ("auto"), otherwise one of the preset palettes.
@@ -1321,7 +1361,15 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
   </div>
 </main>
 
-<footer>
+<footer class="has-ftl">
+  <div class="wrap ftl-head mono"><span><b>Timeline</b> · Selected work</span><span class="ftl-tc" id="ftl-tc" aria-hidden="true">00:00:00:00</span></div>
+  <div class="ftl" id="ftl" aria-label="Selected work timeline. Hover or touch to pause, drag to scrub.">
+    <div class="ftl-rows">
+      <div class="ftl-heads" aria-hidden="true"><span>TC</span><span>V1</span><span>A1</span></div>
+      <div class="ftl-sc" id="ftl-sc"><div class="ftl-reel"></div></div>
+    </div>
+    <div class="ftl-ph" aria-hidden="true"></div>
+  </div>
   <div class="wrap foot mono">
     <span>© 2026 SIDH</span>
     <span>Edited and shot by Sidharth · Open for freelance</span>
@@ -1908,5 +1956,89 @@ html.no-motion header.top, html.no-motion #hero .eyebrow, html.no-motion .hero-c
   });
 })();
 </script>
+<script>
+/* footer timeline: builds clips from the reel cards on the page, then scrolls them under a playhead */
+(function () {
+  var sc = document.getElementById('ftl-sc'); if (!sc) return;
+  var reel = sc.querySelector('.ftl-reel'), tc = document.getElementById('ftl-tc');
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('no-motion');
+  var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  var mobile = matchMedia('(max-width: 600px)').matches;
+  var PX = 40, FOLD = ['creatives', 'ads', 'mograph', 'podcast'];
+  var by = {};
+  document.querySelectorAll('.drawer .frame.has-video').forEach(function (a) {
+    var v = a.querySelector('video'), d = a.closest('.drawer'), t = a.querySelector('.f-title');
+    if (!v || !v.getAttribute('poster') || !d || !t) return;
+    var c = d.id.replace('d-', '');
+    (by[c] = by[c] || []).push({ t: t.textContent.trim(), k: (a.querySelector('.f-type') || {}).textContent || '', h: a.href, p: v.getAttribute('poster'), c: c });
+  });
+  var W = [];
+  while (FOLD.some(function (c) { return by[c] && by[c].length; })) FOLD.forEach(function (c) { if (by[c] && by[c].length) W.push(by[c].shift()); });
+  if (!W.length) { document.getElementById('ftl').hidden = true; return; }
+  function seed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000) / 1000; }; }
+  function fmt(sec) { var f = Math.floor((sec % 1) * 25), s = Math.floor(sec); function p(n) { return (n < 10 ? '0' : '') + n; } return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60) + ':' + p(f); }
+  function make() {
+    return W.map(function (it) {
+      var r = seed(it.t), a = document.createElement('a');
+      a.className = 'ftl-clip t-' + it.c; a.href = it.h; a.target = '_blank'; a.rel = 'noopener';
+      a.style.width = Math.round((mobile ? 110 : 150) + r() * (mobile ? 80 : 120)) + 'px';
+      a.setAttribute('aria-label', it.t + ' (' + it.k.trim() + '), opens in a new tab');
+      var ru = document.createElement('div'); ru.className = 'ftl-ruler';
+      var v = document.createElement('div'); v.className = 'ftl-vid'; v.style.backgroundImage = 'url(' + it.p + ')';
+      var b = document.createElement('b'); b.textContent = it.t; var em = document.createElement('em'); em.textContent = 'Watch ↗';
+      v.appendChild(b); v.appendChild(em);
+      var au = document.createElement('div'); au.className = 'ftl-aud'; au.appendChild(document.createElement('canvas'));
+      a.appendChild(ru); a.appendChild(v); a.appendChild(au);
+      return a;
+    });
+  }
+  var g = document.createElement('div'); g.className = 'ftl-grp'; reel.appendChild(g);
+  var n = 0; do { make().forEach(function (x) { g.appendChild(x); }); n++; } while (g.scrollWidth < sc.clientWidth * 1.15 && n < 6);
+  var g2 = g.cloneNode(true); g2.setAttribute('aria-hidden', 'true'); g2.querySelectorAll('a').forEach(function (x) { x.tabIndex = -1; }); reel.appendChild(g2);
+  var clips = Array.prototype.slice.call(sc.querySelectorAll('.ftl-clip'));
+  function wave(cv, s) {
+    var r = seed(s), w = cv.width = (cv.clientWidth || 150) * 2, h = cv.height = (cv.clientHeight || 36) * 2, x = cv.getContext('2d'), amp = 0.5;
+    x.fillStyle = getComputedStyle(cv.parentNode).color;
+    for (var i = 0; i < w; i += 4) { amp += (r() - 0.5) * 0.25; amp = Math.max(0.12, Math.min(0.95, amp)); var a = amp * (0.55 + r() * 0.45) * h / 2; x.fillRect(i, h / 2 - a, 2, a * 2); }
+  }
+  function decorate() {
+    clips.forEach(function (c) {
+      var ru = c.querySelector('.ftl-ruler'), base = c.parentNode.offsetLeft, start = c.offsetLeft, end = start + c.offsetWidth;
+      ru.textContent = '';
+      for (var s = Math.ceil((start - base) / (PX * 2)) * 2; s * PX + base < end; s += 2) { var i = document.createElement('i'); i.textContent = fmt(s).slice(3, 8); i.style.left = (s * PX + base - start) + 'px'; ru.appendChild(i); }
+      ru.style.backgroundPosition = (-(start - base) % PX) + 'px bottom, ' + (-(start - base) % 8) + 'px bottom';
+      wave(c.querySelector('canvas'), c.getAttribute('aria-label'));
+    });
+  }
+  decorate();
+  var half = g.offsetWidth, pos = 0, paused = false, resumeAt = 0, last = 0, live = null, visible = false, down = null, moved = false;
+  function wrap() { if (pos >= half) pos -= half; if (pos < 0) pos += half; }
+  function tick() {
+    var phX = sc.clientWidth * (mobile ? 0.30 : 0.28), x = pos + phX, hit = null;
+    tc.textContent = fmt(x / PX);
+    for (var i = 0; i < clips.length; i++) { var c = clips[i]; if (x >= c.offsetLeft && x < c.offsetLeft + c.offsetWidth) { hit = c; break; } }
+    if (hit !== live) { if (live) live.classList.remove('live'); if (hit) hit.classList.add('live'); live = hit; }
+  }
+  function set() { wrap(); sc.scrollLeft = pos; tick(); }
+  sc.addEventListener('scroll', function () { if (Math.abs(sc.scrollLeft - pos) < 2) return; pos = sc.scrollLeft; if (pos >= half || pos <= 0) set(); else tick(); resumeAt = performance.now() + 1500; }, { passive: true });
+  if (fine) { sc.addEventListener('pointerenter', function () { paused = true; }); sc.addEventListener('pointerleave', function () { paused = false; }); }
+  sc.addEventListener('focusin', function () { paused = true; });
+  sc.addEventListener('focusout', function () { paused = false; });
+  sc.addEventListener('touchstart', function () { resumeAt = performance.now() + 4000; }, { passive: true });
+  sc.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') return; down = { x: e.clientX, p: pos }; moved = false; });
+  addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x; if (Math.abs(dx) > 4) { moved = true; sc.classList.add('dragging'); } if (moved) { pos = down.p - dx; set(); } });
+  addEventListener('pointerup', function () { if (!down) return; down = null; setTimeout(function () { sc.classList.remove('dragging'); }, 0); });
+  sc.addEventListener('click', function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
+  if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(sc); else visible = true;
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { half = g.offsetWidth; decorate(); tick(); }, 200); });
+  function frame(t) {
+    var dt = last ? Math.min(t - last, 64) / 1000 : 0; last = t;
+    if (!reduce && visible && !paused && !down && t > resumeAt && !document.hidden) { pos += (mobile ? 34 : 46) * dt; set(); }
+    requestAnimationFrame(frame);
+  }
+  tick(); requestAnimationFrame(frame);
+})();
+</script>
+
 
 </html>
