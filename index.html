@@ -939,6 +939,16 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
 .wv { --wave: #3ddc84; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .wv { --wave: #15994a; } }
 :root[data-theme="light"] .wv { --wave: #15994a; }
+/* waveform spotlight: the playhead follows the cursor (or a finger) and a soft light follows it */
+.wv { --phx: 50%; cursor: ew-resize; touch-action: pan-y; }
+.wv-track { z-index: 1; }
+.wv-track span { transition: color 0.25s; }
+.wv-track span.on { color: var(--wave); }
+.wv-dim { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(circle var(--sr, 150px) at var(--phx) 55%, transparent 0, transparent 35%, color-mix(in srgb, var(--surface) 86%, transparent) 100%); }
+.wv-ph { z-index: 3; left: var(--phx); pointer-events: none; }
+.wv-db { z-index: 4; }
+.wv-hint { position: absolute; z-index: 4; left: max(16px, 2%); bottom: 10px; color: var(--muted); pointer-events: none; }
+@media (max-width: 600px) { .wv { --sr: 110px; } .wv-hint { display: none; } }
 
 /* footer timeline controls: visitors can play/pause, zoom and pick a folder track */
 .ftl-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding-block: 0 0.9rem; }
@@ -1088,7 +1098,7 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
           <span>Colour grading</span><span>Motion graphics</span><span>Storytelling</span><span>Designing</span><span>DOP</span>
           <span>Colour grading</span><span>Motion graphics</span><span>Storytelling</span><span>Designing</span><span>DOP</span>
           <span>Colour grading</span><span>Motion graphics</span><span>Storytelling</span><span>Designing</span><span>DOP</span>
-        </div><div class="wv-ph"></div><div class="wv-db mono">-6 dB</div></div>
+        </div><div class="wv-dim" aria-hidden="true"></div><div class="wv-ph"></div><span class="wv-hint mono">Hover to light it up</span><div class="wv-db mono">-6 dB</div></div>
     </div>
 
     <section id="work">
@@ -2164,12 +2174,20 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
   var visible = true;
   if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(band);
   var pos = 0, last = performance.now(), lastY = window.pageYOffset || 0, vel = 0, shownDb = '';
+  var phx = 0.5, target = 0.5, hover = false, drag = null, lit = null;
+  function rel(e) { var r = band.getBoundingClientRect(); return Math.max(0.02, Math.min(0.98, (e.clientX - r.left) / r.width)); }
+  band.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse') { target = rel(e); hover = true; } });
+  band.addEventListener('pointerleave', function () { hover = false; target = 0.5; });
+  band.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') { drag = e.clientX; target = rel(e); } });
+  addEventListener('pointermove', function (e) { if (drag == null) return; pos -= e.clientX - drag; drag = e.clientX; target = rel(e); });
+  function up() { if (drag == null) return; drag = null; target = 0.5; }
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
   function draw() {
     var dpr = Math.min(2, window.devicePixelRatio || 1), W = band.clientWidth, H = band.clientHeight;
     var w = Math.round(W * dpr), h = Math.round(H * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     x.clearRect(0, 0, w, h);
-    var step = 4 * dpr, bar = 2 * dpr, mid = w / 2, off = Math.floor(pos * dpr / step), frac = (pos * dpr) % step, base = h * 0.74, peak = 0;
+    var step = 4 * dpr, bar = 2 * dpr, mid = w * phx, off = Math.floor(pos * dpr / step), frac = (pos * dpr) % step, base = h * 0.74, peak = 0;
     for (var k = -1, xi = -frac; xi < w; k++, xi += step) {
       var a = amp(off + k), d = Math.abs(xi - mid) / w, boost = 1 + Math.max(0, 0.6 - d * 4), hh = a * boost * h * 0.2;
       if (d < 0.12) { x.globalAlpha = 1; x.fillStyle = accent; } else { x.globalAlpha = 0.3 + 0.28 * (1 - d * 2); x.fillStyle = accent; }
@@ -2178,6 +2196,9 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
     }
     x.globalAlpha = 1;
     var t = (-18 + Math.min(1, peak) * 17).toFixed(1) + ' dB'; if (t !== shownDb) { shownDb = t; db.textContent = t; }
+    var cx = W * phx, hit = null;
+    for (var i = 0; i < words.length; i++) { var l = words[i].offsetLeft - pos; if (cx >= l && cx < l + words[i].offsetWidth) { hit = words[i]; break; } }
+    if (hit !== lit) { if (lit) lit.classList.remove('on'); if (hit) hit.classList.add('on'); lit = hit; }
   }
   function loop(now) {
     var dt = Math.min(64, now - last); last = now;
@@ -2185,7 +2206,8 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
     if (visible) {
       var half = track.scrollWidth / 2;
       if (half > 0) {
-        if (!reduce) pos += dt * 0.045 + vel * 0.9;
+        if (!reduce) pos += dt * (hover || drag != null ? 0.008 : 0.045) + vel * 0.9;
+        phx += (target - phx) * 0.2; band.style.setProperty('--phx', (phx * 100).toFixed(2) + '%');
         pos = ((pos % half) + half) % half;
         track.style.transform = 'translate3d(' + (-pos).toFixed(1) + 'px,0,0)';
         draw();
