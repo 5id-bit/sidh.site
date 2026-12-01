@@ -937,6 +937,26 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
 .wv { --wave: #3ddc84; }
 @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .wv { --wave: #15994a; } }
 :root[data-theme="light"] .wv { --wave: #15994a; }
+
+/* footer timeline controls: visitors can play/pause, zoom and pick a folder track */
+.ftl-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; padding-block: 0 0.9rem; }
+.ftl-ctl button { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.8rem; cursor: pointer; line-height: 1; }
+.ftl-ctl button:hover { border-color: var(--playhead); color: var(--playhead); }
+.ftl-play { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 6.4rem; justify-content: center; }
+.ftl-play i { flex: none; width: 9px; height: 10px; box-sizing: border-box; border-inline: 3px solid currentColor; }
+.ftl-play[aria-pressed="false"] i { width: 0; height: 0; border-inline: 0; border-left: 9px solid currentColor; border-block: 5px solid transparent; }
+.ftl-zoom { display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); }
+.ftl-zoom button { width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; font-size: 0.9rem; }
+.ftl-zoom input { width: 110px; accent-color: var(--playhead); }
+.ftl-tracks { display: flex; gap: 0.4rem; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; }
+.ftl-tracks::-webkit-scrollbar { display: none; }
+.ftl-tracks button { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; color: var(--muted); }
+.ftl-tracks button::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--fc, var(--fg)); }
+.ftl-tracks button[aria-pressed="true"] { color: var(--fg); border-color: var(--fc, var(--fg)); background: color-mix(in srgb, var(--fc, var(--fg)) 14%, transparent); }
+.ftl-hint { color: var(--muted); margin-left: auto; }
+.ftl-head .ftl-tc { margin-left: 0; }
+@media (max-width: 760px) { .ftl-hint { display: none; } }
+@media (max-width: 600px) { .ftl-ctl { gap: 0.6rem; } .ftl-zoom input { width: 84px; } .ftl-tracks { flex: 1 1 100%; } }
 </style>
 <script>
 /* new colours on every refresh: half the time a random hue ("auto"), otherwise one of the preset palettes.
@@ -1374,7 +1394,18 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
 </main>
 
 <footer class="has-ftl">
-  <div class="wrap ftl-head mono"><span><b>Timeline</b> · Selected work</span><span class="ftl-tc" id="ftl-tc" aria-hidden="true">00:00:00:00</span></div>
+  <div class="wrap ftl-head mono"><span><b>Timeline</b> · Selected work</span><span class="ftl-hint">Drag to scrub · Ctrl + scroll to zoom</span><span class="ftl-tc" id="ftl-tc" aria-hidden="true">00:00:00:00</span></div>
+  <div class="wrap ftl-ctl" id="ftl-ctl">
+    <button class="ftl-play" id="ftl-play" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Pause</span></button>
+    <div class="ftl-zoom"><button type="button" data-z="-1" aria-label="Zoom out">−</button><input id="ftl-z" type="range" min="0.6" max="2" step="0.1" value="1" aria-label="Timeline zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button></div>
+    <div class="ftl-tracks" role="group" aria-label="Show clips from">
+      <button type="button" data-f="all" aria-pressed="true">All</button>
+      <button type="button" data-f="creatives" class="t-creatives" aria-pressed="false">Reels shorts</button>
+      <button type="button" data-f="ads" class="t-ads" aria-pressed="false">Meta ads</button>
+      <button type="button" data-f="mograph" class="t-mograph" aria-pressed="false">Mograph</button>
+      <button type="button" data-f="podcast" class="t-podcast" aria-pressed="false">Podcast shorts</button>
+    </div>
+  </div>
   <div class="ftl" id="ftl" aria-label="Selected work timeline. Hover or touch to pause, drag to scrub.">
     <div class="ftl-rows">
       <div class="ftl-heads" aria-hidden="true"><span>TC</span><span>V1</span><span>A1</span></div>
@@ -1969,32 +2000,35 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
 })();
 </script>
 <script>
-/* footer timeline: builds clips from the reel cards on the page, then scrolls them under a playhead */
+/* footer timeline: builds clips from the reel cards on the page and scrolls them under a playhead.
+   Visitors can play/pause, zoom, filter by folder and drag to scrub. */
 (function () {
   var sc = document.getElementById('ftl-sc'); if (!sc) return;
   var reel = sc.querySelector('.ftl-reel'), tc = document.getElementById('ftl-tc');
+  var playBtn = document.getElementById('ftl-play'), zIn = document.getElementById('ftl-z');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('no-motion');
   var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   var mobile = matchMedia('(max-width: 600px)').matches;
-  var PX = 40, FOLD = ['creatives', 'ads', 'mograph', 'podcast'];
-  var by = {};
+  var FOLD = ['creatives', 'ads', 'mograph', 'podcast'], by = {};
   document.querySelectorAll('.drawer .frame.has-video').forEach(function (a) {
     var v = a.querySelector('video'), d = a.closest('.drawer'), t = a.querySelector('.f-title');
     if (!v || !v.getAttribute('poster') || !d || !t) return;
     var c = d.id.replace('d-', '');
-    (by[c] = by[c] || []).push({ t: t.textContent.trim(), k: (a.querySelector('.f-type') || {}).textContent || '', h: a.href, p: v.getAttribute('poster'), c: c });
+    (by[c] = by[c] || []).push({ t: t.textContent.trim(), k: ((a.querySelector('.f-type') || {}).textContent || '').trim(), h: a.href, p: v.getAttribute('poster'), c: c });
   });
-  var W = [];
-  while (FOLD.some(function (c) { return by[c] && by[c].length; })) FOLD.forEach(function (c) { if (by[c] && by[c].length) W.push(by[c].shift()); });
-  if (!W.length) { document.getElementById('ftl').hidden = true; return; }
+  var ALL = [], q = {}; FOLD.forEach(function (c) { q[c] = (by[c] || []).slice(); });
+  while (FOLD.some(function (c) { return q[c].length; })) FOLD.forEach(function (c) { if (q[c].length) ALL.push(q[c].shift()); });
+  if (!ALL.length) { document.getElementById('ftl').hidden = true; document.getElementById('ftl-ctl').hidden = true; return; }
+  var state = { z: 1, f: 'all', playing: !reduce };
   function seed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000) / 1000; }; }
   function fmt(sec) { var f = Math.floor((sec % 1) * 25), s = Math.floor(sec); function p(n) { return (n < 10 ? '0' : '') + n; } return p(Math.floor(s / 3600)) + ':' + p(Math.floor(s / 60) % 60) + ':' + p(s % 60) + ':' + p(f); }
-  function make() {
-    return W.map(function (it) {
+  function PX() { return 40 * state.z; }
+  function make(list) {
+    return list.map(function (it) {
       var r = seed(it.t), a = document.createElement('a');
       a.className = 'ftl-clip t-' + it.c; a.href = it.h; a.target = '_blank'; a.rel = 'noopener';
-      a.style.width = Math.round((mobile ? 110 : 150) + r() * (mobile ? 80 : 120)) + 'px';
-      a.setAttribute('aria-label', it.t + ' (' + it.k.trim() + '), opens in a new tab');
+      a.style.width = Math.round(((mobile ? 110 : 150) + r() * (mobile ? 80 : 120)) * state.z) + 'px';
+      a.setAttribute('aria-label', it.t + ' (' + it.k + '), opens in a new tab');
       var ru = document.createElement('div'); ru.className = 'ftl-ruler';
       var v = document.createElement('div'); v.className = 'ftl-vid'; v.style.backgroundImage = 'url(' + it.p + ')';
       var b = document.createElement('b'); b.textContent = it.t; var em = document.createElement('em'); em.textContent = 'Watch ↗';
@@ -2004,34 +2038,58 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
       return a;
     });
   }
-  var g = document.createElement('div'); g.className = 'ftl-grp'; reel.appendChild(g);
-  var n = 0; do { make().forEach(function (x) { g.appendChild(x); }); n++; } while (g.scrollWidth < sc.clientWidth * 1.15 && n < 6);
-  var g2 = g.cloneNode(true); g2.setAttribute('aria-hidden', 'true'); g2.querySelectorAll('a').forEach(function (x) { x.tabIndex = -1; }); reel.appendChild(g2);
-  var clips = Array.prototype.slice.call(sc.querySelectorAll('.ftl-clip'));
   function wave(cv, s) {
     var r = seed(s), w = cv.width = (cv.clientWidth || 150) * 2, h = cv.height = (cv.clientHeight || 36) * 2, x = cv.getContext('2d'), amp = 0.5;
     x.fillStyle = getComputedStyle(cv.parentNode).color;
     for (var i = 0; i < w; i += 4) { amp += (r() - 0.5) * 0.25; amp = Math.max(0.12, Math.min(0.95, amp)); var a = amp * (0.55 + r() * 0.45) * h / 2; x.fillRect(i, h / 2 - a, 2, a * 2); }
   }
+  var g, clips = [], half = 1, pos = 0, live = null;
   function decorate() {
+    var px = PX();
     clips.forEach(function (c) {
       var ru = c.querySelector('.ftl-ruler'), base = c.parentNode.offsetLeft, start = c.offsetLeft, end = start + c.offsetWidth;
       ru.textContent = '';
-      for (var s = Math.ceil((start - base) / (PX * 2)) * 2; s * PX + base < end; s += 2) { var i = document.createElement('i'); i.textContent = fmt(s).slice(3, 8); i.style.left = (s * PX + base - start) + 'px'; ru.appendChild(i); }
-      ru.style.backgroundPosition = (-(start - base) % PX) + 'px bottom, ' + (-(start - base) % 8) + 'px bottom';
+      for (var s = Math.ceil((start - base) / (px * 2)) * 2; s * px + base < end; s += 2) { var i = document.createElement('i'); i.textContent = fmt(s).slice(3, 8); i.style.left = (s * px + base - start) + 'px'; ru.appendChild(i); }
+      ru.style.backgroundSize = '100% 9px, 100% 4px';
+      ru.style.backgroundImage = 'repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 1px, transparent 1px ' + px + 'px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 30%, transparent) 0 1px, transparent 1px ' + (px / 5) + 'px)';
+      ru.style.backgroundPosition = (-(start - base) % px) + 'px bottom, ' + (-(start - base) % (px / 5)) + 'px bottom';
       wave(c.querySelector('canvas'), c.getAttribute('aria-label'));
     });
   }
-  decorate();
-  var half = g.offsetWidth, pos = 0, paused = false, resumeAt = 0, last = 0, live = null, visible = false, down = null, moved = false;
+  function build() {
+    var ratio = half > 1 ? pos / half : 0;
+    var list = state.f === 'all' ? ALL : ALL.filter(function (it) { return it.c === state.f; });
+    reel.textContent = '';
+    g = document.createElement('div'); g.className = 'ftl-grp'; reel.appendChild(g);
+    var n = 0; do { make(list).forEach(function (x) { g.appendChild(x); }); n++; } while (g.scrollWidth < sc.clientWidth * 1.15 && n < 12);
+    var g2 = g.cloneNode(true); g2.setAttribute('aria-hidden', 'true'); g2.querySelectorAll('a').forEach(function (x) { x.tabIndex = -1; }); reel.appendChild(g2);
+    clips = Array.prototype.slice.call(sc.querySelectorAll('.ftl-clip'));
+    decorate();
+    half = g.offsetWidth; pos = ratio * half; live = null; set();
+  }
   function wrap() { if (pos >= half) pos -= half; if (pos < 0) pos += half; }
   function tick() {
     var phX = sc.clientWidth * (mobile ? 0.30 : 0.28), x = pos + phX, hit = null;
-    tc.textContent = fmt(x / PX);
+    tc.textContent = fmt(x / PX());
     for (var i = 0; i < clips.length; i++) { var c = clips[i]; if (x >= c.offsetLeft && x < c.offsetLeft + c.offsetWidth) { hit = c; break; } }
     if (hit !== live) { if (live) live.classList.remove('live'); if (hit) hit.classList.add('live'); live = hit; }
   }
   function set() { wrap(); sc.scrollLeft = pos; tick(); }
+
+  /* controls */
+  function setPlay(on) { state.playing = on; playBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); playBtn.querySelector('span').textContent = on ? 'Pause' : 'Play'; }
+  setPlay(state.playing);
+  playBtn.addEventListener('click', function () { setPlay(!state.playing); });
+  var zt;
+  function zoomTo(z) { z = Math.max(0.6, Math.min(2, Math.round(z * 10) / 10)); if (z === state.z) return; state.z = z; zIn.value = z; clearTimeout(zt); zt = setTimeout(build, 60); }
+  zIn.addEventListener('input', function () { zoomTo(parseFloat(zIn.value)); });
+  document.querySelectorAll('.ftl-zoom button').forEach(function (b) { b.addEventListener('click', function () { zoomTo(state.z + 0.2 * +b.dataset.z); }); });
+  sc.addEventListener('wheel', function (e) { if (!(e.ctrlKey || e.altKey || e.metaKey)) return; e.preventDefault(); zoomTo(state.z * (e.deltaY < 0 ? 1.12 : 0.89)); }, { passive: false });
+  var tb = document.querySelectorAll('.ftl-tracks button');
+  tb.forEach(function (b) { b.addEventListener('click', function () { state.f = b.dataset.f; tb.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }); pos = 0; half = 1; build(); }); });
+
+  /* scrub */
+  var paused = false, resumeAt = 0, last = 0, visible = false, down = null, moved = false;
   sc.addEventListener('scroll', function () { if (Math.abs(sc.scrollLeft - pos) < 2) return; pos = sc.scrollLeft; if (pos >= half || pos <= 0) set(); else tick(); resumeAt = performance.now() + 1500; }, { passive: true });
   if (fine) { sc.addEventListener('pointerenter', function () { paused = true; }); sc.addEventListener('pointerleave', function () { paused = false; }); }
   sc.addEventListener('focusin', function () { paused = true; });
@@ -2042,13 +2100,13 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em { transition: none; }
   addEventListener('pointerup', function () { if (!down) return; down = null; setTimeout(function () { sc.classList.remove('dragging'); }, 0); });
   sc.addEventListener('click', function (e) { if (moved) { e.preventDefault(); moved = false; } }, true);
   if ('IntersectionObserver' in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; }).observe(sc); else visible = true;
-  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { half = g.offsetWidth; decorate(); tick(); }, 200); });
+  var rt; addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(build, 200); });
   function frame(t) {
     var dt = last ? Math.min(t - last, 64) / 1000 : 0; last = t;
-    if (!reduce && visible && !paused && !down && t > resumeAt && !document.hidden) { pos += (mobile ? 34 : 46) * dt; set(); }
+    if (state.playing && visible && !paused && !down && t > resumeAt && !document.hidden) { pos += (mobile ? 34 : 46) * state.z * dt; set(); }
     requestAnimationFrame(frame);
   }
-  tick(); requestAnimationFrame(frame);
+  build(); requestAnimationFrame(frame);
 })();
 </script>
 <script>
