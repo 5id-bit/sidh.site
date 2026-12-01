@@ -216,6 +216,11 @@ a { color: inherit; }
   inset: 0;
   pointer-events: none;
   background: radial-gradient(560px circle at var(--mx, 76%) var(--my, 40%), color-mix(in srgb, var(--c-ads) 22%, transparent), transparent 65%);
+  /* fade the glow out before the section edge so it never ends in a hard line */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 58%, transparent 100%), linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14%, #000 58%, transparent 100%), linear-gradient(to right, transparent 0, #000 8%, #000 92%, transparent 100%);
+  mask-composite: intersect;
 }
 .vf {
   --grid: color-mix(in srgb, var(--fg) 8%, transparent);
