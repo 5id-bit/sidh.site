@@ -1396,18 +1396,7 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
 </main>
 
 <footer class="has-ftl">
-  <div class="wrap ftl-head mono"><span><b>Timeline</b> · Selected work</span><span class="ftl-hint">Drag to scrub · Ctrl + scroll to zoom</span><span class="ftl-tc" id="ftl-tc" aria-hidden="true">00:00:00:00</span></div>
-  <div class="wrap ftl-ctl" id="ftl-ctl">
-    <button class="ftl-play" id="ftl-play" type="button" aria-pressed="true"><i aria-hidden="true"></i><span>Pause</span></button>
-    <div class="ftl-zoom"><button type="button" data-z="-1" aria-label="Zoom out">−</button><input id="ftl-z" type="range" min="0.6" max="2" step="0.1" value="1" aria-label="Timeline zoom"><button type="button" data-z="1" aria-label="Zoom in">+</button></div>
-    <div class="ftl-tracks" role="group" aria-label="Show clips from">
-      <button type="button" data-f="all" aria-pressed="true">All</button>
-      <button type="button" data-f="creatives" class="t-creatives" aria-pressed="false">Reels shorts</button>
-      <button type="button" data-f="ads" class="t-ads" aria-pressed="false">Meta ads</button>
-      <button type="button" data-f="mograph" class="t-mograph" aria-pressed="false">Mograph</button>
-      <button type="button" data-f="podcast" class="t-podcast" aria-pressed="false">Podcast shorts</button>
-    </div>
-  </div>
+  <div class="wrap ftl-head mono"><span><b>Timeline</b> · Selected work</span><span class="ftl-hint">Drag to scrub</span><span class="ftl-tc" id="ftl-tc" aria-hidden="true">00:00:00:00</span></div>
   <div class="ftl" id="ftl" aria-label="Selected work timeline. Hover or touch to pause, drag to scrub.">
     <div class="ftl-rows">
       <div class="ftl-heads" aria-hidden="true"><span>TC</span><span>V1</span><span>A1</span></div>
@@ -2005,12 +1994,11 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
 <script>
 /* footer timeline: builds clips from the reel cards on the page and plays them under a playhead,
    running a "Focus edit" on the clip under the playhead (zoom in, trim, J cut, audio track up, L cut, extend, zoom out, reset).
-   Visitors can play/pause, zoom, filter by folder and drag to scrub. */
+   Visitors can drag to scrub. */
 (function () {
   var sc = document.getElementById('ftl-sc'); if (!sc) return;
   var root = document.getElementById('ftl'), reel = sc.querySelector('.ftl-reel'), rul = sc.querySelector('.ftl-rul'), rx = rul.getContext('2d');
   var tc = document.getElementById('ftl-tc'), st = document.getElementById('ftl-st');
-  var playBtn = document.getElementById('ftl-play'), zIn = document.getElementById('ftl-z');
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('no-motion');
   var fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
   var mobile = matchMedia('(max-width: 600px)').matches;
@@ -2023,7 +2011,7 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
   });
   var ALL = [], q = {}; FOLD.forEach(function (c) { q[c] = (by[c] || []).slice(); });
   while (FOLD.some(function (c) { return q[c].length; })) FOLD.forEach(function (c) { if (q[c].length) ALL.push(q[c].shift()); });
-  if (!ALL.length) { root.hidden = true; document.getElementById('ftl-ctl').hidden = true; return; }
+  if (!ALL.length) { root.hidden = true; return; }
 
   var state = { z: 1, zt: 1, f: 'all', playing: !reduce };
   function seed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 1000) / 1000; }; }
@@ -2095,7 +2083,7 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
   /* zoom: eased each frame, anchored on the playhead */
   function applyZoom(z) { var old = state.z; if (old === z) return; state.z = z; root.style.setProperty('--z', z.toFixed(4)); pos = (pos + phX()) * z / old - phX(); recycle(); }
   var userZoomAt = -1e9;
-  function zoomTo(z, byUser) { z = Math.max(0.6, Math.min(2, Math.round(z * 100) / 100)); state.zt = z; zIn.value = z; if (byUser) userZoomAt = performance.now(); }
+  function zoomTo(z, byUser) { z = Math.max(0.6, Math.min(2, Math.round(z * 100) / 100)); state.zt = z; if (byUser) userZoomAt = performance.now(); }
 
   /* the Focus edit */
   var sayT;
@@ -2129,14 +2117,6 @@ html.no-motion .ftl-vid, html.no-motion .ftl-vid em, html.no-motion .ftl-clip, h
   ], si = 0;
 
   /* controls */
-  function setPlay(on) { state.playing = on; playBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); playBtn.querySelector('span').textContent = on ? 'Pause' : 'Play'; }
-  setPlay(state.playing);
-  playBtn.addEventListener('click', function () { setPlay(!state.playing); });
-  zIn.addEventListener('input', function () { zoomTo(parseFloat(zIn.value), true); });
-  document.querySelectorAll('.ftl-zoom button').forEach(function (b) { b.addEventListener('click', function () { zoomTo(state.zt + 0.2 * +b.dataset.z, true); }); });
-  sc.addEventListener('wheel', function (e) { if (!(e.ctrlKey || e.altKey || e.metaKey)) return; e.preventDefault(); zoomTo(state.zt * (e.deltaY < 0 ? 1.12 : 0.89), true); }, { passive: false });
-  var tb = document.querySelectorAll('.ftl-tracks button');
-  tb.forEach(function (b) { b.addEventListener('click', function () { state.f = b.dataset.f; tb.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); }); build(); }); });
 
   /* hover / focus pause, drag to scrub (mouse and touch) */
   var paused = false, resumeAt = 0, last = 0, visible = false, down = null, moved = false;
